@@ -1,0 +1,33 @@
+[package]
+name = "fan-controller"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Config-driven fan controller for NixOS hosts; fails safe to firmware auto control"
+license = "MIT"
+publish = false
+
+[lib]
+name = "fan_controller"
+path = "src/lib.rs"
+
+[[bin]]
+name = "fan-controller"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+nvml-wrapper = "0.11"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+signal-hook = { version = "0.4", default-features = false }
+toml = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter", "ansi"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
