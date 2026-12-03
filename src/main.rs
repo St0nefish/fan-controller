@@ -9,7 +9,7 @@ use fan_controller::config::{Config, NvidiaConfig};
 use fan_controller::runner::SystemRunner;
 use fan_controller::sensors::SensorReader;
 use fan_controller::sysfs::Sysfs;
-use fan_controller::{daemon, probe};
+use fan_controller::{daemon, identify, probe};
 
 #[derive(Parser)]
 #[command(
@@ -50,6 +50,24 @@ enum Cmd {
     Restore {
         #[arg(long)]
         config: PathBuf,
+    },
+    /// Owner-attended: hold all fans low, ramp ONE fan to 100%, print every RPM, then
+    /// restore firmware control. Writes fans even in monitor mode.
+    Identify {
+        #[arg(long)]
+        config: PathBuf,
+        /// Fan name (from the config) to ramp.
+        #[arg(long)]
+        fan: String,
+        #[arg(long, default_value_t = 30.0)]
+        low: f64,
+        #[arg(long, default_value_t = 10)]
+        settle_secs: u64,
+        #[arg(long, default_value_t = 20)]
+        hold_secs: u64,
+        /// Restore firmware control if any temperature sensor reaches this (C).
+        #[arg(long, default_value_t = 90.0)]
+        max_temp: f64,
     },
     /// Validate a config; with --resolve, also read each sensor and fan once.
     CheckConfig {
@@ -97,6 +115,36 @@ fn real_main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&r)?);
             } else {
                 print!("{}", r.to_text());
+            }
+            Ok(())
+        }
+        Cmd::Identify {
+            config,
+            fan,
+            low,
+            settle_secs,
+            hold_secs,
+            max_temp,
+        } => {
+            let cfg = Config::load(&config)?;
+            let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            signal_hook::flag::register(signal_hook::consts::SIGINT, stop.clone())?;
+            signal_hook::flag::register(signal_hook::consts::SIGTERM, stop.clone())?;
+            let opts = identify::Options {
+                fan: fan.clone(),
+                low,
+                settle: std::time::Duration::from_secs(settle_secs),
+                hold: std::time::Duration::from_secs(hold_secs),
+                max_temp,
+            };
+            let o = identify::run(&cfg, sysfs, runner, &opts, stop)?;
+            println!("ramped {fan} to 100% (others held at {low}%); RPM per fan:");
+            for (name, base, peak) in &o.rows {
+                println!("  {name}: {base:.0} -> peak {peak:.0}");
+            }
+            match o.aborted {
+                Some(why) => anyhow::bail!("aborted: {why} (firmware control restored)"),
+                None => println!("firmware automatic control restored"),
             }
             Ok(())
         }

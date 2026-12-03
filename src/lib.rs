@@ -6,6 +6,7 @@ pub mod config;
 pub mod control;
 pub mod curve;
 pub mod daemon;
+pub mod identify;
 pub mod metrics;
 pub mod notify;
 pub mod nvidia;

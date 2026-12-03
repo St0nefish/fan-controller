@@ -70,6 +70,12 @@ pub struct ControlToken {
 }
 
 impl ControlToken {
+    /// The `identify` subcommand is itself the owner's explicit request to write a
+    /// fan, whatever the configured mode. Nothing else may call this.
+    pub fn for_identify() -> ControlToken {
+        ControlToken { _private: () }
+    }
+
     pub fn for_mode(mode: Mode) -> Option<ControlToken> {
         match mode {
             Mode::Control => Some(ControlToken { _private: () }),
